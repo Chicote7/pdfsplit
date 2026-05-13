@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Manager</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PDFSplit">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" id="pwa-manifest">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a0f; font-family: 'Syne', sans-serif; color: #e8e4dc; min-height: 100vh; }
+
+  .header {
+    padding: 18px 28px;
+    border-bottom: 1px solid rgba(255,200,80,0.12);
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; background: #0a0a0f; z-index: 50;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 32px; height: 32px; background: #ffc850; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 20px; font-weight: 800; color: #fff; }
+  .logo-text span { color: #ffc850; }
+
+  .nav-tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.04); border-radius: 10px; padding: 4px; }
+  .nav-tab {
+    padding: 8px 16px; border-radius: 7px; font-size: 13px; font-weight: 600;
+    cursor: pointer; border: none; background: transparent;
+    color: rgba(232,228,220,0.5); font-family: 'Syne', sans-serif; transition: all 0.2s;
+  }
+  .nav-tab.active { background: #ffc850; color: #0a0a0f; }
+  .nav-tab:not(.active):hover { color: #fff; background: rgba(255,255,255,0.07); }
+
+  .main { padding: 28px; max-width: 1200px; margin: 0 auto; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* HOME */
+  .home-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width:560px){ .home-cards { grid-template-columns: 1fr; } }
+  .home-card {
+    border: 2px dashed rgba(255,200,80,0.25); border-radius: 18px;
+    padding: 44px 24px; text-align: center; cursor: pointer;
+    background: rgba(255,200,80,0.02); transition: all 0.25s;
+  }
+  .home-card:hover { border-color: rgba(255,200,80,0.6); background: rgba(255,200,80,0.06); transform: translateY(-3px); }
+  .home-card-icon { font-size: 42px; display: block; margin-bottom: 14px; }
+  .home-card-title { font-size: 19px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+  .home-card-desc { font-family: 'DM Mono', monospace; font-size: 12px; color: rgba(232,228,220,0.38); line-height: 1.6; }
+
+  /* BUTTONS */
+  .btn-yellow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; background: #ffc850; color: #0a0a0f;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;
+    border-radius: 10px; cursor: pointer; border: none; transition: all 0.2s;
+  }
+  .btn-yellow:hover { background: #ffd870; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(255,200,80,0.35); }
+  .btn-yellow:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  .btn-ghost {
+    padding: 8px 14px; background: transparent;
+    border: 1px solid rgba(255,80,80,0.3); border-radius: 8px;
+    color: rgba(255,100,100,0.8); font-size: 13px; cursor: pointer;
+    font-family: 'Syne', sans-serif; transition: all 0.2s;
+  }
+  .btn-ghost:hover { background: rgba(255,80,80,0.1); color: #ff8080; }
+
+  .btn-share {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; background: transparent; color: #ffc850;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;
+    border-radius: 10px; cursor: pointer;
+    border: 2px solid rgba(255,200,80,0.5); transition: all 0.2s;
+  }
+  .btn-share:hover { background: rgba(255,200,80,0.1); border-color: #ffc850; }
+  .btn-share:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-sm {
+    padding: 7px 12px; font-size: 12px; border-radius: 7px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+    color: rgba(232,228,220,0.65); font-family: 'Syne', sans-serif; transition: all 0.2s;
+  }
+  .btn-sm:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+  .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+  .toolbar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .file-chip {
+    display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+  }
+  .file-name { font-family: 'DM Mono', monospace; font-size: 13px; color: #fff; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-pages { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(232,228,220,0.38); }
+
+  .mode-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn-mode {
+    padding: 7px 13px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+    color: rgba(232,228,220,0.6); font-family: 'Syne', sans-serif; transition: all 0.2s;
+  }
+  .btn-mode.active-select { background: rgba(255,200,80,0.15); border-color: rgba(255,200,80,0.5); color: #ffc850; }
+  .btn-mode.active-delete { background: rgba(255,80,80,0.15); border-color: rgba(255,80,80,0.5); color: #ff8080; }
+
+  #page-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 12px; padding-bottom: 100px;
+  }
+  .page-card {
+    border-radius: 12px; overflow: hidden; cursor: pointer;
+    transition: all 0.2s; border: 2px solid transparent;
+    background: rgba(255,255,255,0.04); user-select: none;
+  }
+  .page-card:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.4); }
+  .page-card.selected { border-color: #ffc850; box-shadow: 0 0 0 1px #ffc850, 0 6px 20px rgba(255,200,80,0.22); }
+  .page-card.marked-delete { opacity: 0.28; border-color: rgba(255,80,80,0.5); filter: grayscale(1); }
+
+  .canvas-wrap {
+    width: 100%; aspect-ratio: 0.707; background: #1e1e2a;
+    position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .canvas-wrap canvas { max-width: 100%; max-height: 100%; display: block; }
+  .loading-text { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.18); }
+  .delete-overlay {
+    position: absolute; inset: 0; background: rgba(255,50,50,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px; color: rgba(255,100,100,0.5); pointer-events: none;
+  }
+  .card-footer { padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; }
+  .page-label { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(232,228,220,0.38); }
+  .check-box {
+    width: 18px; height: 18px; border-radius: 5px;
+    border: 1.5px solid rgba(255,200,80,0.32);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; color: #0a0a0f; font-weight: 800; transition: all 0.15s;
+  }
+  .page-card.selected .check-box { background: #ffc850; border-color: #ffc850; }
+
+  .status-bar {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #1a1a24; border: 1px solid rgba(255,200,80,0.2);
+    border-radius: 14px; padding: 11px 22px;
+    display: flex; gap: 16px; align-items: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5); z-index: 100;
+  }
+  .stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .stat-num { font-size: 19px; font-weight: 800; color: #fff; line-height: 1; }
+  .stat-num.y { color: #ffc850; } .stat-num.r { color: #ff8080; } .stat-num.g { color: #80ffb0; }
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 10px; color: rgba(232,228,220,0.28); text-transform: uppercase; }
+  .divider { width: 1px; height: 26px; background: rgba(255,255,255,0.08); }
+
+  /* MERGE */
+  .merge-drop {
+    border: 2px dashed rgba(255,200,80,0.28); border-radius: 16px;
+    padding: 32px; text-align: center; background: rgba(255,200,80,0.02);
+    transition: all 0.25s; margin-bottom: 22px;
+  }
+  .merge-drop.dragover { border-color: #ffc850; background: rgba(255,200,80,0.07); }
+  .merge-drop p { font-family: 'DM Mono', monospace; font-size: 12px; color: rgba(232,228,220,0.38); margin-bottom: 14px; }
+
+  .merge-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 22px; }
+  .merge-item {
+    display: flex; align-items: center; gap: 12px; padding: 13px 15px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; transition: background 0.2s;
+  }
+  .merge-item:hover { background: rgba(255,255,255,0.07); }
+  .merge-item-icon { font-size: 20px; flex-shrink: 0; }
+  .merge-item-info { flex: 1; min-width: 0; }
+  .merge-item-name { font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .merge-item-pages { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(232,228,220,0.33); margin-top: 2px; }
+  .merge-item-order { display: flex; flex-direction: column; gap: 3px; }
+  .btn-arrow {
+    width: 26px; height: 22px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.05); color: rgba(232,228,220,0.5);
+    cursor: pointer; font-size: 11px; display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .btn-arrow:hover:not(:disabled) { background: rgba(255,255,255,0.12); color: #fff; }
+  .btn-arrow:disabled { opacity: 0.2; cursor: not-allowed; }
+  .btn-remove-item {
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid rgba(255,80,80,0.22);
+    background: transparent; color: rgba(255,100,100,0.55);
+    cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0;
+  }
+  .btn-remove-item:hover { background: rgba(255,80,80,0.1); color: #ff8080; }
+  .merge-empty { text-align: center; padding: 36px; font-family: 'DM Mono', monospace; font-size: 12px; color: rgba(232,228,220,0.22); }
+  .merge-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+  .merge-summary { font-family: 'DM Mono', monospace; font-size: 13px; color: rgba(232,228,220,0.4); }
+  .merge-summary strong { color: #ffc850; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+    background: #80ffb0; color: #0a0a0f;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;
+    padding: 11px 22px; border-radius: 10px; display: none; z-index: 300;
+    box-shadow: 0 4px 16px rgba(128,255,176,0.3); white-space: nowrap;
+  }
+  #toast.error { background: #ff8080; box-shadow: 0 4px 16px rgba(255,128,128,0.3); color: #fff; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(10,10,15,0.25); border-top-color: #0a0a0f; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; flex-shrink: 0; }
+
+  #install-banner {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0;
+    background: #1a1a24; border-top: 1px solid rgba(255,200,80,0.25);
+    padding: 16px 24px; z-index: 200;
+    flex-direction: column; gap: 12px;
+    box-shadow: 0 -8px 32px rgba(0,0,0,0.5);
+  }
+  #install-banner.visible { display: flex; }
+  .install-banner-top { display: flex; align-items: center; gap: 14px; }
+  .install-banner-icon { width: 48px; height: 48px; background: #ffc850; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+  .install-banner-text { flex: 1; }
+  .install-banner-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+  .install-banner-sub { font-family: 'DM Mono', monospace; font-size: 12px; color: rgba(232,228,220,0.4); }
+  .install-banner-btns { display: flex; gap: 10px; }
+  .btn-install { flex: 1; padding: 12px; background: #ffc850; color: #0a0a0f; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; border-radius: 10px; cursor: pointer; border: none; transition: all 0.2s; }
+  .btn-install:hover { background: #ffd870; }
+  .btn-dismiss { padding: 12px 18px; background: transparent; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: rgba(232,228,220,0.5); font-family: 'Syne', sans-serif; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+  .btn-dismiss:hover { background: rgba(255,255,255,0.06); color: #fff; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">📄</div>
+    <div class="logo-text">PDF<span>Split</span></div>
+  </div>
+  <nav class="nav-tabs">
+    <button class="nav-tab active" onclick="goScreen('home')">🏠 Inicio</button>
+    <button class="nav-tab" onclick="goScreen('edit')">✂ Editar</button>
+    <button class="nav-tab" onclick="goScreen('merge')">📎 Unir</button>
+  </nav>
+</header>
+
+<main class="main">
+
+  <!-- HOME -->
+  <div id="screen-home" class="screen active">
+    <div style="margin-bottom:28px;">
+      <h1 style="font-size:26px;font-weight:800;color:#fff;margin-bottom:6px;">¿Qué quieres hacer?</h1>
+      <p style="font-family:'DM Mono',monospace;font-size:12px;color:rgba(232,228,220,0.33);">Elige una opción para empezar</p>
+    </div>
+    <div class="home-cards">
+      <div class="home-card" onclick="goScreen('edit')">
+        <span class="home-card-icon">✂️</span>
+        <div class="home-card-title">Editar páginas</div>
+        <div class="home-card-desc">Selecciona páginas concretas para exportar, o marca las que quieres eliminar</div>
+      </div>
+      <div class="home-card" onclick="goScreen('merge')">
+        <span class="home-card-icon">📎</span>
+        <div class="home-card-title">Unir PDFs</div>
+        <div class="home-card-desc">Combina varios PDFs en uno solo. Reordénalos como quieras antes de exportar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT -->
+  <div id="screen-edit" class="screen">
+    <div id="upload-area">
+      <div id="upload-inner" style="border:2px dashed rgba(255,200,80,0.3);border-radius:18px;padding:64px 36px;text-align:center;background:rgba(255,200,80,0.02);transition:all 0.3s;">
+        <span style="font-size:48px;display:block;margin-bottom:16px;">📂</span>
+        <div id="upload-title" style="font-size:22px;font-weight:700;color:#fff;margin-bottom:10px;">Suelta tu PDF aquí</div>
+        <div style="font-family:'DM Mono',monospace;font-size:12px;color:rgba(232,228,220,0.38);margin-bottom:22px;">o usa el botón para seleccionarlo</div>
+        <label class="btn-yellow">
+          📁 Seleccionar PDF
+          <input id="file-input" type="file" accept="application/pdf" style="display:none">
+        </label>
+      </div>
+    </div>
+
+    <div id="editor" style="display:none">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="file-chip">
+            <span>📄</span>
+            <span class="file-name" id="fname"></span>
+            <span class="file-pages" id="fpages"></span>
+          </div>
+          <button class="btn-ghost" onclick="resetEditor()">✕ Cambiar PDF</button>
+        </div>
+        <div class="mode-btns">
+          <span style="font-family:'DM Mono',monospace;font-size:11px;color:rgba(232,228,220,0.3);align-self:center">MODO:</span>
+          <button class="btn-mode active-select" id="btn-mode-select" onclick="setMode('select')">☑ Seleccionar</button>
+          <button class="btn-mode" id="btn-mode-delete" onclick="setMode('delete')">✕ Marcar borrar</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar-left" id="mode-controls"></div>
+        <div id="export-actions"></div>
+      </div>
+      <div id="page-grid"></div>
+      <div class="status-bar">
+        <div class="stat"><div class="stat-num y" id="s-total">0</div><div class="stat-label">Total</div></div>
+        <div class="divider"></div>
+        <div class="stat"><div class="stat-num" id="s-sel">0</div><div class="stat-label">Selec.</div></div>
+        <div class="divider"></div>
+        <div class="stat"><div class="stat-num r" id="s-del">0</div><div class="stat-label">Borrar</div></div>
+        <div class="divider"></div>
+        <div class="stat"><div class="stat-num g" id="s-keep">0</div><div class="stat-label">Quedan</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MERGE -->
+  <div id="screen-merge" class="screen">
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:20px;font-weight:800;color:#fff;margin-bottom:5px;">Unir PDFs</h2>
+      <p style="font-family:'DM Mono',monospace;font-size:12px;color:rgba(232,228,220,0.33);">Añade los PDFs en orden y expórtalos como uno solo. Puedes reordenarlos con las flechas.</p>
+    </div>
+    <div class="merge-drop" id="merge-drop">
+      <p>Arrastra PDFs aquí o usa el botón (puedes añadir varios a la vez)</p>
+      <label class="btn-yellow">
+        + Añadir PDF
+        <input id="merge-input" type="file" accept="application/pdf" multiple style="display:none">
+      </label>
+    </div>
+    <div class="merge-empty" id="merge-empty">Todavía no has añadido ningún PDF</div>
+    <div class="merge-list" id="merge-list" style="display:none"></div>
+    <div class="merge-footer">
+      <div class="merge-summary" id="merge-summary"></div>
+      <button class="btn-yellow" id="btn-merge-export" onclick="exportMerge()" disabled>
+        ↓ Exportar PDF unido
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<!-- PWA Install Banner -->
+<div id="install-banner">
+  <div class="install-banner-top">
+    <div class="install-banner-icon">📄</div>
+    <div class="install-banner-text">
+      <div class="install-banner-title">Instalar PDFSplit</div>
+      <div class="install-banner-sub">Añádela al escritorio y úsala como una app</div>
+    </div>
+  </div>
+  <div class="install-banner-btns">
+    <button class="btn-install" onclick="installPWA()">📲 Instalar app</button>
+    <button class="btn-dismiss" onclick="dismissBanner()">Ahora no</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // ── NAVIGATION
+  function goScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    const idx = { home:0, edit:1, merge:2 }[name];
+    document.querySelectorAll('.nav-tab')[idx].classList.add('active');
+  }
+
+  // ── TOAST
+  function showToast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = isError ? 'error' : '';
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  // ── jsPDF loader
+  function loadJsPDF() {
+    return new Promise((resolve, reject) => {
+      if (window.jspdf) { resolve(window.jspdf.jsPDF); return; }
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.onload = () => resolve(window.jspdf.jsPDF);
+      s.onerror = () => reject(new Error('No se pudo cargar jsPDF. Comprueba tu conexión.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  // ── Render pdf.js pages into a jsPDF doc
+  async function renderIntoJsPDF(jsPDFdoc, pdfJsDoc, pageNums, isFirstDoc, progressCb) {
+    for (let i = 0; i < pageNums.length; i++) {
+      const page = await pdfJsDoc.getPage(pageNums[i]);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+      const pgW = viewport.width / 2, pgH = viewport.height / 2;
+      const orient = pgW > pgH ? 'l' : 'p';
+      if (isFirstDoc && i === 0) { jsPDFdoc.deletePage(1); jsPDFdoc.addPage([pgW, pgH], orient); }
+      else { jsPDFdoc.addPage([pgW, pgH], orient); }
+      jsPDFdoc.addImage(imgData, 'JPEG', 0, 0, pgW, pgH);
+      if (progressCb) progressCb(i + 1, pageNums.length);
+    }
+  }
+
+  // ── EDIT SCREEN
+  let pdfJsDoc = null, pdfBytes = null, totalPages = 0, fileName = '';
+  let selected = new Set(), markedDelete = new Set(), editMode = 'select';
+
+  document.getElementById('file-input').addEventListener('change', function(e) {
+    if (e.target.files[0]) loadPDF(e.target.files[0]);
+  });
+
+  const uploadInner = document.getElementById('upload-inner');
+  uploadInner.addEventListener('dragover', e => { e.preventDefault(); uploadInner.style.borderColor = '#ffc850'; uploadInner.style.background = 'rgba(255,200,80,0.06)'; });
+  uploadInner.addEventListener('dragleave', () => { uploadInner.style.borderColor = ''; uploadInner.style.background = ''; });
+  uploadInner.addEventListener('drop', e => {
+    e.preventDefault(); uploadInner.style.borderColor = ''; uploadInner.style.background = '';
+    if (e.dataTransfer.files[0]) loadPDF(e.dataTransfer.files[0]);
+  });
+
+  async function loadPDF(file) {
+    if (file.type !== 'application/pdf') { showToast('⚠ Solo se aceptan PDFs', true); return; }
+    document.getElementById('upload-title').textContent = 'Cargando…';
+    try {
+      const buf = await file.arrayBuffer();
+      pdfBytes = new Uint8Array(buf);
+      pdfJsDoc = await pdfjsLib.getDocument({ data: pdfBytes }).promise;
+      totalPages = pdfJsDoc.numPages; fileName = file.name;
+      selected = new Set(); markedDelete = new Set(); editMode = 'select';
+      document.getElementById('upload-area').style.display = 'none';
+      document.getElementById('editor').style.display = 'block';
+      document.getElementById('fname').textContent = fileName;
+      document.getElementById('fpages').textContent = totalPages + ' págs.';
+      document.getElementById('s-total').textContent = totalPages;
+      renderGrid(); updateUI();
+    } catch(e) {
+      document.getElementById('upload-title').textContent = 'Suelta tu PDF aquí';
+      showToast('⚠ Error al cargar el PDF', true);
+    }
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('page-grid'); grid.innerHTML = '';
+    for (let i = 1; i <= totalPages; i++) {
+      const card = document.createElement('div');
+      card.className = 'page-card'; card.id = 'card-' + i;
+      card.innerHTML = `<div class="canvas-wrap" id="wrap-${i}"><span class="loading-text">cargando…</span></div>
+        <div class="card-footer"><span class="page-label">Pág. ${i}</span><div class="check-box" id="check-${i}"></div></div>`;
+      card.addEventListener('click', () => togglePage(i));
+      grid.appendChild(card);
+      renderThumb(pdfJsDoc, i, 'wrap-' + i);
+    }
+  }
+
+  async function renderThumb(doc, pageNum, wrapId) {
+    try {
+      const page = await doc.getPage(pageNum);
+      const wrap = document.getElementById(wrapId); if (!wrap) return;
+      const scale = wrap.clientWidth > 0 ? (wrap.clientWidth / page.getViewport({scale:1}).width) * 2 : 1.5;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      canvas.style.maxWidth = '100%'; canvas.style.maxHeight = '100%';
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      wrap.innerHTML = ''; wrap.appendChild(canvas);
+    } catch(e) {}
+  }
+
+  function togglePage(n) {
+    if (editMode === 'select') { selected.has(n) ? selected.delete(n) : selected.add(n); }
+    else { markedDelete.has(n) ? markedDelete.delete(n) : markedDelete.add(n); }
+    updateCard(n); updateUI();
+  }
+
+  function updateCard(n) {
+    const card = document.getElementById('card-' + n);
+    const check = document.getElementById('check-' + n);
+    const wrap = document.getElementById('wrap-' + n);
+    card.classList.remove('selected', 'marked-delete');
+    const old = wrap.querySelector('.delete-overlay'); if (old) old.remove();
+    if (editMode === 'select' && selected.has(n)) { card.classList.add('selected'); check.textContent = '✓'; }
+    else { check.textContent = ''; }
+    if (editMode === 'delete' && markedDelete.has(n)) {
+      card.classList.add('marked-delete');
+      const ov = document.createElement('div'); ov.className = 'delete-overlay'; ov.textContent = '✕'; wrap.appendChild(ov);
+    }
+  }
+
+  function updateAllCards() { for (let i = 1; i <= totalPages; i++) updateCard(i); }
+
+  function setMode(m) {
+    editMode = m;
+    document.getElementById('btn-mode-select').className = 'btn-mode' + (m==='select'?' active-select':'');
+    document.getElementById('btn-mode-delete').className = 'btn-mode' + (m==='delete'?' active-delete':'');
+    updateAllCards(); updateUI();
+  }
+
+  function updateUI() {
+    const kept = totalPages - markedDelete.size;
+    document.getElementById('s-sel').textContent = selected.size;
+    document.getElementById('s-del').textContent = markedDelete.size;
+    document.getElementById('s-keep').textContent = kept;
+    const mc = document.getElementById('mode-controls'), ea = document.getElementById('export-actions');
+    if (editMode === 'select') {
+      mc.innerHTML = `<button class="btn-sm" onclick="selectAll()">Seleccionar todo</button>
+        <button class="btn-sm" onclick="selectNone()">Deseleccionar todo</button>
+        <span style="font-family:'DM Mono',monospace;font-size:12px;color:rgba(232,228,220,0.4)"><strong style="color:#ffc850">${selected.size}</strong> seleccionadas</span>`;
+      const canShare = !!navigator.share;
+      ea.innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-yellow" onclick="exportSelected()" ${selected.size===0?'disabled':''}>↓ Exportar (${selected.size})</button>
+          ${canShare ? `<button class="btn-share" onclick="shareSelected()" ${selected.size===0?'disabled':''}>⬆ Compartir (${selected.size})</button>` : ''}
+        </div>`;
+    } else {
+      mc.innerHTML = `<button class="btn-sm" onclick="clearDeleted()">Restaurar todo</button>
+        <span style="font-family:'DM Mono',monospace;font-size:12px;color:rgba(232,228,220,0.4)"><strong style="color:#ff8080">${markedDelete.size}</strong> para borrar · <strong style="color:#80ffb0">${kept}</strong> quedan</span>`;
+      const canShare2 = !!navigator.share;
+      ea.innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-yellow" onclick="exportWithoutDeleted()" ${kept===0?'disabled':''}>↓ Exportar (${kept})</button>
+          ${canShare2 ? `<button class="btn-share" onclick="shareWithoutDeleted()" ${kept===0?'disabled':''}>⬆ Compartir (${kept})</button>` : ''}
+        </div>`;
+    }
+  }
+
+  function selectAll() { for(let i=1;i<=totalPages;i++) selected.add(i); updateAllCards(); updateUI(); }
+  function selectNone() { selected.clear(); updateAllCards(); updateUI(); }
+  function clearDeleted() { markedDelete.clear(); updateAllCards(); updateUI(); }
+
+  async function exportPages(pageNums, outName) {
+    if (!pageNums.length) { showToast('No hay páginas para exportar', true); return; }
+    const btns = document.querySelectorAll('.btn-yellow'); btns.forEach(b => b.disabled = true);
+    try {
+      const JsPDF = await loadJsPDF();
+      const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+      await renderIntoJsPDF(doc, pdfJsDoc, pageNums, true, (cur, tot) => {
+        btns.forEach(b => { if (!b.disabled) return; b.innerHTML = `<span class="spinner"></span> ${cur}/${tot}…`; });
+      });
+      doc.save(outName);
+      showToast(`✓ PDF exportado con ${pageNums.length} página${pageNums.length>1?'s':''}`);
+    } catch(e) { showToast('⚠ ' + e.message, true); }
+    updateUI();
+  }
+
+  function exportSelected() { exportPages([...selected].sort((a,b)=>a-b), fileName.replace('.pdf','')+'_seleccion.pdf'); }
+  function exportWithoutDeleted() {
+    const pgs=[]; for(let i=1;i<=totalPages;i++) if(!markedDelete.has(i)) pgs.push(i);
+    exportPages(pgs, fileName.replace('.pdf','')+'_editado.pdf');
+  }
+
+  async function buildPdfBlob(pageNums, outName) {
+    const JsPDF = await loadJsPDF();
+    const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+    await renderIntoJsPDF(doc, pdfJsDoc, pageNums, true);
+    const blob = doc.output('blob');
+    return new File([blob], outName, { type: 'application/pdf' });
+  }
+
+  async function sharePages(pageNums, outName) {
+    if (!pageNums.length) { showToast('No hay páginas para compartir', true); return; }
+    if (!navigator.share) { showToast('Tu navegador no soporta compartir directamente', true); return; }
+    showToast('Preparando PDF…');
+    try {
+      const file = await buildPdfBlob(pageNums, outName);
+      await navigator.share({ files: [file], title: outName });
+    } catch(e) {
+      if (e.name !== 'AbortError') showToast('⚠ Error al compartir', true);
+    }
+  }
+
+  function shareSelected() {
+    sharePages([...selected].sort((a,b)=>a-b), fileName.replace('.pdf','')+'_seleccion.pdf');
+  }
+  function shareWithoutDeleted() {
+    const pgs=[]; for(let i=1;i<=totalPages;i++) if(!markedDelete.has(i)) pgs.push(i);
+    sharePages(pgs, fileName.replace('.pdf','')+'_editado.pdf');
+  }
+
+  function resetEditor() {
+    pdfJsDoc=null; pdfBytes=null; totalPages=0;
+    selected=new Set(); markedDelete=new Set();
+    document.getElementById('editor').style.display='none';
+    document.getElementById('upload-area').style.display='block';
+    document.getElementById('upload-title').textContent='Suelta tu PDF aquí';
+    document.getElementById('file-input').value='';
+  }
+
+  // ── MERGE SCREEN
+  let mergeFiles = [];
+
+  document.getElementById('merge-input').addEventListener('change', async function(e) {
+    for (const file of e.target.files) await addMergeFile(file);
+    e.target.value = '';
+  });
+
+  const mergeDrop = document.getElementById('merge-drop');
+  mergeDrop.addEventListener('dragover', e => { e.preventDefault(); mergeDrop.classList.add('dragover'); });
+  mergeDrop.addEventListener('dragleave', () => mergeDrop.classList.remove('dragover'));
+  mergeDrop.addEventListener('drop', async e => {
+    e.preventDefault(); mergeDrop.classList.remove('dragover');
+    for (const file of e.dataTransfer.files) await addMergeFile(file);
+  });
+
+  async function addMergeFile(file) {
+    if (file.type !== 'application/pdf') { showToast('⚠ ' + file.name + ' no es un PDF', true); return; }
+    try {
+      const buf = await file.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      mergeFiles.push({ name: file.name, pages: doc.numPages, doc });
+      renderMergeList();
+    } catch(e) { showToast('⚠ Error al leer ' + file.name, true); }
+  }
+
+  function renderMergeList() {
+    const list = document.getElementById('merge-list');
+    const empty = document.getElementById('merge-empty');
+    const summary = document.getElementById('merge-summary');
+    const btn = document.getElementById('btn-merge-export');
+
+    if (!mergeFiles.length) {
+      empty.style.display='block'; list.style.display='none';
+      summary.textContent=''; btn.disabled=true; return;
+    }
+    empty.style.display='none'; list.style.display='flex';
+    list.innerHTML='';
+    let totalPgs=0;
+    mergeFiles.forEach((f,idx) => {
+      totalPgs += f.pages;
+      const item = document.createElement('div'); item.className='merge-item';
+      item.innerHTML=`
+        <div class="merge-item-icon">📄</div>
+        <div class="merge-item-info">
+          <div class="merge-item-name">${f.name}</div>
+          <div class="merge-item-pages">${f.pages} página${f.pages>1?'s':''}</div>
+        </div>
+        <div class="merge-item-order">
+          <button class="btn-arrow" onclick="moveMerge(${idx},-1)" ${idx===0?'disabled':''}>▲</button>
+          <button class="btn-arrow" onclick="moveMerge(${idx},1)" ${idx===mergeFiles.length-1?'disabled':''}>▼</button>
+        </div>
+        <button class="btn-remove-item" onclick="removeMerge(${idx})">✕</button>`;
+      list.appendChild(item);
+    });
+    summary.innerHTML=`<strong>${mergeFiles.length}</strong> archivos · <strong>${totalPgs}</strong> páginas en total`;
+    btn.disabled = mergeFiles.length < 2;
+  }
+
+  function moveMerge(idx,dir) {
+    const ni=idx+dir; if(ni<0||ni>=mergeFiles.length) return;
+    [mergeFiles[idx],mergeFiles[ni]]=[mergeFiles[ni],mergeFiles[idx]];
+    renderMergeList();
+  }
+  function removeMerge(idx) { mergeFiles.splice(idx,1); renderMergeList(); }
+
+  async function exportMerge() {
+    if (mergeFiles.length < 2) return;
+    const btn = document.getElementById('btn-merge-export');
+    btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Generando…';
+    try {
+      const JsPDF = await loadJsPDF();
+      const doc = new JsPDF({ unit:'pt', format:'a4' });
+      for (let fi=0; fi<mergeFiles.length; fi++) {
+        const f = mergeFiles[fi];
+        btn.innerHTML=`<span class="spinner"></span> PDF ${fi+1}/${mergeFiles.length}…`;
+        const pageNums = Array.from({length:f.pages},(_,i)=>i+1);
+        await renderIntoJsPDF(doc, f.doc, pageNums, fi===0);
+      }
+      doc.save('PDFs_unidos.pdf');
+      showToast('✓ PDF unido exportado correctamente');
+    } catch(e) { showToast('⚠ ' + e.message, true); }
+    btn.disabled=false; btn.innerHTML='↓ Exportar PDF unido';
+  }
+
+  // ── PWA
+  // Inject manifest dynamically (needed for standalone HTML file)
+  const manifest = {
+    name: "PDFSplit",
+    short_name: "PDFSplit",
+    description: "Editor y unificador de PDFs",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#0a0a0f",
+    theme_color: "#0a0a0f",
+    icons: [
+      { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23ffc850'/><text y='.9em' font-size='75' x='12'>📄</text></svg>", sizes: "192x192", type: "image/svg+xml" },
+      { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23ffc850'/><text y='.9em' font-size='75' x='12'>📄</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+    ]
+  };
+  const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  const manifestURL = URL.createObjectURL(manifestBlob);
+  document.getElementById('pwa-manifest').href = manifestURL;
+
+  // Service Worker (inline, for offline support)
+  if ('serviceWorker' in navigator) {
+    const swCode = `
+      const CACHE = 'pdfsplit-v1';
+      const URLS = [
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+      ];
+      self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(URLS).catch(()=>{}))));
+      self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));
+    `;
+    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+    const swURL = URL.createObjectURL(swBlob);
+    navigator.serviceWorker.register(swURL).catch(() => {});
+  }
+
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (!sessionStorage.getItem('pwa-dismissed')) {
+      document.getElementById('install-banner').classList.add('visible');
+    }
+  });
+
+  async function installPWA() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    dismissBanner();
+    if (outcome === 'accepted') showToast('✓ App instalada correctamente');
+  }
+
+  function dismissBanner() {
+    document.getElementById('install-banner').classList.remove('visible');
+    sessionStorage.setItem('pwa-dismissed', '1');
+  }
+
+  window.addEventListener('appinstalled', () => {
+    dismissBanner();
+    showToast('✓ PDFSplit instalada en tu móvil');
+  });
+
+</script>
+</body>
+</html>
